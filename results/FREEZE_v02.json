@@ -1,0 +1,107 @@
+{
+ "date": "2026-12-09",
+ "code_commit": "f5e2f2741251a54b18ec33d02148aac71436e4d5",
+ "levels": {
+  "100%": {
+   "lf": 1.0,
+   "fm": [
+    "a1_both_s0",
+    "a1_both_s0_s1",
+    "a1_both_s0_s2"
+   ],
+   "xgb": [
+    "xgb",
+    "xgb",
+    "xgb"
+   ],
+   "v01": [
+    "fm_v01",
+    "xgb"
+   ]
+  },
+  "10%": {
+   "lf": 0.1,
+   "fm": [
+    "c2_top2_lf0.1",
+    "c2_top2_lf0.1_s1",
+    "c2_top2_lf0.1_s2"
+   ],
+   "xgb": [
+    "xgb_lf0.1_vl0.1",
+    "xgb_lf0.1_s1_vl0.1",
+    "xgb_lf0.1_s2_vl0.1"
+   ],
+   "v01": [
+    "fm_v01_lf0.1",
+    "xgb_lf0.1"
+   ]
+  },
+  "1%": {
+   "lf": 0.01,
+   "fm": [
+    "c2_top2_lf0.01",
+    "c2_top2_lf0.01_s1",
+    "c2_top2_lf0.01_s2"
+   ],
+   "xgb": [
+    "xgb_lf0.01_vl0.01",
+    "xgb_lf0.01_s1_vl0.01",
+    "xgb_lf0.01_s2_vl0.01"
+   ],
+   "v01": null
+  }
+ },
+ "bootstrap": {
+  "B": 1000,
+  "bins": 1000000,
+  "seed": 20261209,
+  "unit": "day"
+ },
+ "blend": {
+  "transform": "logit z-scored on val",
+  "grid": [
+   0.0,
+   0.1,
+   0.2,
+   0.3,
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9,
+   1.0
+  ],
+  "weight": "pick on visible val labels"
+ },
+ "primary": "per level: mean_seeds PR-AUC(v0.2 blend) - mean_seeds PR-AUC(xgb); win iff 95% CI excludes 0",
+ "sha256": {
+  "checkpoints/ft/aml_hi_large__fm_v01.pt": "60c090ab6f74b6c817ccb9e78fb9a26e41eae4764de6b5c134632839a2354643",
+  "checkpoints/ft/aml_hi_large__fm_v01_lf0.1.pt": "76e917c13a08d0d87ed980956e15e4c15a9e30f25031de15328b76bb22e16ba0",
+  "checkpoints/ft/aml_hi_large__a1_both_s0.pt": "5397c3c4a68188384efd63accb9d6dcb91da260c758c77940504b03db7757166",
+  "checkpoints/ft/aml_hi_large__a1_both_s0_s1.pt": "3f03323cc22e702288848d011321c0008c2b6148fa5e42a30b7fb8eb5066919b",
+  "checkpoints/ft/aml_hi_large__a1_both_s0_s2.pt": "d0ca6a0f501c6863601a49fddd9ce986315756d738317ccd307c273e9e6dc619",
+  "checkpoints/ft/aml_hi_large__c2_top2_lf0.1.pt": "9295f2c6a4d807f88a911947f5af01f7c9ad4ffffdb2ecfe405afea0672cfed0",
+  "checkpoints/ft/aml_hi_large__c2_top2_lf0.1_s1.pt": "aab1933bcc8598c1aa7cc1616111bac9a2247115257051b25302ae4d3d4928d3",
+  "checkpoints/ft/aml_hi_large__c2_top2_lf0.1_s2.pt": "339357253fe65414ac5e00373550c7c28fb3ea6302d6b9d19b39347ad591f24e",
+  "checkpoints/ft/aml_hi_large__c2_top2_lf0.01.pt": "c2e7795f46e3e8a866192e96a4679572aee891460b0af116f419163ef64ce8b6",
+  "checkpoints/ft/aml_hi_large__c2_top2_lf0.01_s1.pt": "5034480f0bcdeeaea4a0f79a07b416da6192ea39bb068779ee9ca038758fdb66",
+  "checkpoints/ft/aml_hi_large__c2_top2_lf0.01_s2.pt": "b2d3bf91cef0cee3884606fb727ea3ec3a20e0717e8b2c1421ec67f39de52906",
+  "results/baselines/aml_hi_large_xgb.ubj": "0eee7387298fc2dd8506b7bf40ee5a0c6299f875d30cd6870d0551f143145d1c",
+  "results/baselines/aml_hi_large_xgb_lf0.1.ubj": "934ef98c3421cf072d0b2067f62f2ced364c539c8f99087c236e1666cb9f2e74",
+  "results/baselines/aml_hi_large_xgb_lf0.1_vl0.1.ubj": "59be4d16ad15a393921a872857bc89143424e71c25ce8a8877d8910756ed045a",
+  "results/baselines/aml_hi_large_xgb_lf0.1_s1_vl0.1.ubj": "9018adadb522a688822c00396c1d62479e44e5edc1ed49e324823837b557e325",
+  "results/baselines/aml_hi_large_xgb_lf0.1_s2_vl0.1.ubj": "357768bb80ad6be551277d806728967ec6ee2c1ccdd689228e34b7067871bbe6",
+  "results/baselines/aml_hi_large_xgb_lf0.01_vl0.01.ubj": "85fc0a54d0130cbb9455ce8435a932cf3fa1a81854307f02344e2453e46308b2",
+  "results/baselines/aml_hi_large_xgb_lf0.01_s1_vl0.01.ubj": "a066a3da0b77800a65204dd59e8e22848bfc0a17d105d8fa619b47d53a0131c9",
+  "results/baselines/aml_hi_large_xgb_lf0.01_s2_vl0.01.ubj": "3418d531d90e572e9efd633513da69a96c9d90ebea86ccb78d85c7effb82f008",
+  "data/holdout/aml_hi_large_v02.parquet": "7aad2ad1221350e6ef9fb1528b9adac26f330c2642c84ed843041d3638801e6f",
+  "data/processed/aml_hi_large.parquet": "25e153081bb3aad89d08e1cc2d9e4bf48f80a0003109146b4fc1d10a464a1b64",
+  "models/holdout_score.py": "128c15085548c3dbb7ec9ad865b183e0749ffb439db770a51a375d70187d15b6",
+  "models/holdout_metrics.py": "434acec860da8db97d882aea285d2b599926aed8d33976e8191b8e4c9e0c711c",
+  "build/holdout_world.py": "d35414ed4fce10930a4b21181c32c6d67e3b271421b4b9088c7b6ff929639482",
+  "ledgerfm/tokens.py": "4c84a71f58ab3535d5a1b4a89473a3adf81d315ac7e75be78e07522f3b26c97d",
+  "build/features.py": "6daf0b5ad0df61aa1ab6181b21c5216b44980bc5c43ff1b9426619642a1cdd98",
+  "ledgerfm/metrics.py": "fe0ddbd924170d1aa1c010c5764c833f2239e35d9558d9374fc2ed46f8648339"
+ }
+}

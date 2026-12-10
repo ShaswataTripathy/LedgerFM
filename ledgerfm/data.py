@@ -22,6 +22,9 @@ class TokenStore:
         self.txn_id = np.load(d / "txn_id.npy", mmap_mode="r")
         self.offsets = np.load(d / "offsets.npy")
         self.N = len(self.label)
+        # merged ledgers (v0.2) hold context rows that are never scored or trained on (received transactions)
+        sc = d / "score.npy"
+        self.score = np.load(sc).astype(bool) if sc.exists() else np.ones(self.N, bool)
 
     def train_chunks(self, L, rng=None, lo=0, hi=0):
         """Chunks over each account's rows with lo <= split <= hi (split is time-monotone within an account,
@@ -60,6 +63,14 @@ class TokenStore:
         return np.array(st, np.int64), np.array(ln, np.int64), np.array(sf, np.int64)
 
 
+def row_windows(store, rows, L):
+    """One window per row: the row and up to L-1 earlier rows of the same account. Returns starts, lens."""
+    rows = np.asarray(rows, np.int64)
+    first = store.offsets[np.searchsorted(store.offsets, rows, side="right") - 1]
+    st = np.maximum(first, rows - L + 1)
+    return st, rows - st + 1
+
+
 def pack(lens, L, order):
     """Greedy sequential packing. Returns list of rows, each a list of chunk indices."""
     rows, cur, used = [], [], 0
@@ -72,19 +83,17 @@ def pack(lens, L, order):
     return rows
 
 
-def make_batch(store, starts, lens, rows, L, extra=None):
+def make_batch(store, starts, lens, rows, L):
     """rows: list of lists of chunk ids. Returns tensors (ints, floats, seg, pos, idx) with idx=-1 for padding."""
     B = len(rows)
-    idx = np.full((B, L), -1, np.int64); seg = np.zeros((B, L), np.int64); pos = np.zeros((B, L), np.int64)
-    for r, chunks in enumerate(rows):
-        c = 0
-        for s_id, ch in enumerate(chunks, 1):
-            n = lens[ch]
-            idx[r, c:c + n] = np.arange(starts[ch], starts[ch] + n)
-            seg[r, c:c + n] = s_id; pos[r, c:c + n] = np.arange(n); c += n
-    flat = idx.reshape(-1); ok = flat >= 0
+    ch = np.concatenate([np.asarray(r, np.int64) for r in rows]); n = lens[ch]
+    nr = np.array([len(r) for r in rows]); first = np.cumsum(nr) - nr  # first chunk of each row
+    rowid = np.repeat(np.arange(B), nr); cs = np.cumsum(n) - n
+    k = np.arange(n.sum()) - np.repeat(cs, n)  # position inside the chunk
+    dst = np.repeat(rowid * L + cs - cs[first][rowid], n) + k; src = np.repeat(starts[ch], n) + k
+    idx = np.full(B * L, -1, np.int64); seg = np.zeros(B * L, np.int64); pos = np.zeros(B * L, np.int64)
+    idx[dst] = src; seg[dst] = np.repeat(np.arange(len(ch)) - first[rowid] + 1, n); pos[dst] = k
     ints = np.zeros((B * L, store.ints.shape[1]), np.int64); fl = np.zeros((B * L, store.floats.shape[1]), np.float32)
-    sel = np.sort(flat[ok]); inv = np.searchsorted(sel, flat[ok])
-    ints[ok] = np.asarray(store.ints[sel], np.int64)[inv]; fl[ok] = np.asarray(store.floats[sel], np.float32)[inv]
-    t = lambda a: torch.from_numpy(a)
-    return t(ints.reshape(B, L, -1)), t(fl.reshape(B, L, -1)), t(seg), t(pos), t(idx)
+    ints[dst] = store.ints[src]; fl[dst] = store.floats[src]
+    t = lambda a: torch.from_numpy(a.reshape((B, L) + a.shape[1:]))
+    return t(ints), t(fl), t(seg), t(pos), t(idx)

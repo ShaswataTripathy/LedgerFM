@@ -20,7 +20,8 @@ pip install ledgerfm
 import polars as pl
 from ledgerfm import load, embed
 
-fm = load()                      # downloads the v0.1 weights from Hugging Face once
+fm = load()                      # downloads the v0.2 weights from Hugging Face once
+# load(revision="v0.1") for the previous release, load(variant="a5_bidir") for an ablation checkpoint
 df = pl.read_parquet("transactions.parquet")
 E = embed(fm, df)                # txn_id, emb0 .. emb255
 ```
@@ -29,6 +30,12 @@ Or from the command line, reducing to 32 dimensions for use as XGBoost features:
 
 ```bash
 ledgerfm embed transactions.parquet embeddings.parquet --pca 32
+```
+
+Compare LedgerFM, XGBoost and their blend on your own labelled data (runs locally; `pip install "ledgerfm[train]"`):
+
+```bash
+ledgerfm evaluate labelled.csv --label is_fraud --out report.json
 ```
 
 ### Input columns
@@ -57,12 +64,15 @@ If LedgerFM adds nothing on your data, the blend picks weight 0 and you keep you
 
 ## How good is it?
 
-On a simulated banking world the model never saw (IBM AML HI-Large, 22.6M transactions), test PR-AUC with full labels:
+v0.2 was scored once on a holdout no model or choice had seen: IBM AML HI-Large, 54 days, 98.5M transactions.
+PR-AUC, mean of 3 seeds, LedgerFM fine-tuned + XGBoost blend vs XGBoost alone (95% interval over days):
 
-| model | test PR-AUC |
-|---|---|
-| XGBoost | 0.289 |
-| LedgerFM v0.1, fine-tuned | 0.332 |
-| blend of the two | 0.338 |
+| labels | XGBoost | LedgerFM + XGBoost blend | difference |
+|---|---|---|---|
+| 100% | 0.435 | 0.474 | +0.039 [0.034, 0.043] |
+| 10% | 0.378 | 0.382 | +0.005 [0.000, 0.008] |
+| 1% | 0.160 | 0.199 | +0.039 [0.031, 0.047] |
 
-Limits: it was trained mostly on synthetic data; XGBoost wins on short account histories and with few labels. Full results and limitations are in the [GitHub README](https://github.com/ShaswataTripathy/LedgerFM).
+Limits: it was trained mostly on synthetic data; XGBoost wins on short account histories; with 10% labels LedgerFM alone is
+weaker than XGBoost and only the blend comes out (narrowly) ahead. Full results and limitations are in the
+[GitHub README](https://github.com/ShaswataTripathy/LedgerFM).

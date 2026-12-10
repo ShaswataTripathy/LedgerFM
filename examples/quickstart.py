@@ -1,4 +1,4 @@
-"""Embed transactions with LedgerFM v0.1 and use the embeddings as extra features.
+"""Embed transactions with LedgerFM (v0.2 weights) and use the embeddings as extra features.
 
 Run from the repo root:  python examples/quickstart.py
 Replace `make_demo()` with your own data in the canonical schema (see README, "Input format").

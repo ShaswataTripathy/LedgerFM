@@ -34,7 +34,7 @@ if SAMPLE_CARDS:
 print(df.shape)
 df.group_by("split").agg(pl.len().alias("rows"), pl.col("label").sum().alias("frauds"), pl.col("ts").min().alias("from"), pl.col("ts").max().alias("to")).sort("from")"""),
 md("## 2. Embed every transaction\nEach embedding sees only the card's **earlier** transactions, so there is no look-ahead."),
-code("""fm = load()   # downloads the v0.1 weights (106 MB) from Hugging Face
+code("""fm = load()   # downloads the v0.2 weights (106 MB) from Hugging Face
 t = time.time()
 E = embed(fm, df)
 print(E.shape, f"{time.time() - t:.0f}s")"""),
@@ -79,8 +79,8 @@ pl.DataFrame(rows)"""),
 md("""## What this shows, and what it doesn't
 
 - The embeddings carry the card's **history**: what it usually buys, where, how often. Per-transaction fields can't see any of that.
-- This notebook uses frozen embeddings for speed. Fine-tuning the whole model (`models/finetune.py` in the [repo](https://github.com/ShaswataTripathy/LedgerFM)) is stronger: on this dataset it reaches test PR-AUC 0.991, against 0.946 for XGBoost with 29 engineered history features.
-- **Limits:** LedgerFM was pretrained mostly on synthetic data, including Sparkov's training period, so this dataset is not an unseen test. A model pretrained without Sparkov still scored 0.978. On short account histories and with few labels, XGBoost alone is often as good or better. The blend picks its weight on validation, so it falls back to XGBoost when the embeddings don't help.
+- This notebook uses frozen embeddings for speed. Fine-tuning the whole model (`models/finetune.py` in the [repo](https://github.com/ShaswataTripathy/LedgerFM)) is stronger: on this dataset it reached test PR-AUC 0.991 in the v0.1 study, against 0.946 for XGBoost with 29 engineered history features. With 10% labels or fewer, fine-tune only the top 2 layers (`--train-top 2 --lr 5e-5`), the v0.2 few-label recipe.
+- **Limits:** LedgerFM was pretrained mostly on synthetic data, including Sparkov's training period, so this dataset is not an unseen test. A model pretrained without Sparkov still scored 0.978. On short account histories XGBoost alone is often as good or better, and on the v0.2 AML holdout with 10% labels LedgerFM alone was weaker than XGBoost (the blend was narrowly ahead). The blend picks its weight on validation, so it falls back to XGBoost when the embeddings don't help.
 
 **Your own data:** produce the same columns (`txn_id, ts, account, counterparty, amount, currency`, plus optional `category, channel, location, ...`) and call `embed(fm, df)`. Or from the command line: `ledgerfm embed transactions.parquet out.parquet --pca 32`."""),
 ]

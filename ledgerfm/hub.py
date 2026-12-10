@@ -14,11 +14,23 @@ from .tokens import context_columns, tokenize
 from .infer import run_rows
 
 
-def load(repo_or_dir="tripathyShaswata/LedgerFM", device=None):
+VARIANTS = ["a1_both_s1", "a2_masked", "a3_next", "a4_fix", "a5_bidir", "b4_mrg", "b5_own"]
+
+
+def load(repo_or_dir="tripathyShaswata/LedgerFM", device=None, revision=None, variant=None):
+    """Default: the v0.2 weights (A1: masked-field + next-transaction pretraining, causal attention).
+    revision="v0.1" loads the v0.1 release. variant=<name> loads a v0.2 ablation / option checkpoint from variants/
+    (see README): a1_both_s1 (2nd pretraining seed), a2_masked, a3_next, a4_fix, a5_bidir (bidirectional),
+    b4_mrg / b5_own (merged in+out / owner ledgers; need the merged-ledger input built by build/merge_ledger.py)."""
     p = pathlib.Path(repo_or_dir)
+    sub = f"variants/{variant}/" if variant else ""
+    if variant and variant not in VARIANTS:
+        raise ValueError(f"unknown variant {variant!r}; one of {VARIANTS}")
     if not p.exists():
         from huggingface_hub import snapshot_download
-        p = pathlib.Path(snapshot_download(repo_or_dir, allow_patterns=["model.safetensors", "config.json"]))
+        p = pathlib.Path(snapshot_download(repo_or_dir, revision=revision,
+                                           allow_patterns=[sub + "model.safetensors", sub + "config.json"]))
+    p = p / sub if sub else p
     from safetensors.torch import load_file
     fm = LedgerFM(Config(**json.load(open(p / "config.json"))["cfg"]))
     fm.load_state_dict(load_file(p / "model.safetensors"))
@@ -63,6 +75,9 @@ def canonical(df: pl.DataFrame) -> pl.DataFrame:
 def embed(fm, df: pl.DataFrame, bs=64) -> pl.DataFrame:
     """df: canonical rows (txn_id, ts, account, counterparty, amount, currency, ... see README).
     Returns txn_id + emb0..emb{d-1} (float32), one row per input transaction."""
+    if getattr(fm.c, "extra", False):
+        raise ValueError("this variant (b4_mrg / b5_own) needs merged-ledger input with a direction field; build it with "
+                         "build/merge_ledger.py and score with models/finetune.py (see README). embed() takes plain ledgers.")
     ctx = context_columns(canonical(df))
     ints, fl = tokenize(ctx)
     st = _Store(ints, fl, ctx["account"].to_numpy())

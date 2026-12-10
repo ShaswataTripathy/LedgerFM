@@ -8,3 +8,4 @@ dist/
 *.egg-info/
 build/lib/
 build/bdist*/
+weights_v01/

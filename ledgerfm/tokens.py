@@ -50,19 +50,35 @@ def stable_hash(s: pl.Series, buckets: int, salt: str) -> np.ndarray:
             .fill_null(0).to_numpy().astype(np.int32))
 
 
-def context_columns(df: pl.DataFrame) -> pl.DataFrame:
-    """Causal per-row context from canonical rows (any order). Returns rows sorted by (account, ts, txn_id)."""
+def _with_usd(df: pl.DataFrame) -> pl.DataFrame:
+    if "amount_usd" in df.columns:
+        return df
     rate = normalise_currency(df["currency"]).replace_strict(USD_RATE, default=1.0, return_dtype=pl.Float64)
-    df = df.with_columns((pl.col("amount") * rate).alias("amount_usd"))
+    return df.with_columns((pl.col("amount") * rate).alias("amount_usd"))
+
+
+def receiver_context(df: pl.DataFrame) -> pl.DataFrame:
+    """Receiver-side (counterparty) causal columns keyed by txn_id. Needs every row of each counterparty."""
+    df = _with_usd(df)
     la = pl.col("amount_usd").abs().log1p()
     one = pl.col("amount_usd").is_not_null().cast(pl.Int32)
-    rc = df.sort("counterparty", "ts", "txn_id").select(
+    return df.sort("counterparty", "ts", "txn_id").select(
         "txn_id",
         pl.int_range(pl.len()).over("counterparty").alias("r_n_prev"),
         pl.col("ts").diff().over("counterparty").dt.total_seconds().alias("r_gap_s"),
         ((la.cum_sum().over("counterparty") - la) / pl.int_range(pl.len()).over("counterparty")).alias("r_mean_lamt_prev"),
         one.rolling_sum_by("ts", window_size="24h").over("counterparty").alias("r_cnt_24h"),
     )
+
+
+def context_columns(df: pl.DataFrame, rc: pl.DataFrame | None = None) -> pl.DataFrame:
+    """Causal per-row context from canonical rows (any order). Returns rows sorted by (account, ts, txn_id).
+    rc: precomputed receiver_context() rows (for data processed in account shards); computed here if None."""
+    df = _with_usd(df)
+    la = pl.col("amount_usd").abs().log1p()
+    one = pl.col("amount_usd").is_not_null().cast(pl.Int32)
+    if rc is None:
+        rc = receiver_context(df)
     df = df.sort("account", "ts", "txn_id")
     df = df.with_columns(
         pl.col("ts").diff().over("account").dt.total_seconds().alias("s_gap_s"),

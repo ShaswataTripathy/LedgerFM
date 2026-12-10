@@ -31,9 +31,22 @@ def side_feats(df, key, prefix):
     return df.select(ex)
 
 
+def receiver_feats(df):
+    """Receiver-side features keyed by txn_id (needs every row of each counterparty)."""
+    return side_feats(df.select("txn_id", "counterparty", "ts", "amount"), "counterparty", "r")
+
+
 def build(name):
     t0 = time.time()
-    df = pl.read_parquet(PROC / f"{name}.parquet")
+    out = build_frame(pl.read_parquet(PROC / f"{name}.parquet"), name)
+    FEAT.mkdir(parents=True, exist_ok=True)
+    out = out.drop("ts").sort("txn_id")
+    out.write_parquet(FEAT / f"{name}.parquet", compression="zstd")
+    print(f"[feat] {name}: {out.shape} in {time.time()-t0:.0f}s", flush=True)
+
+
+def build_frame(df, name, rcv=None):
+    """All features for canonical rows df. rcv: precomputed receiver_feats() (for account-sharded data)."""
     la = pl.col("amount").abs().log1p()
     base = df.select(
         "ds", "txn_id", "split", "acct_fold", "label", "ts",
@@ -46,7 +59,7 @@ def build(name):
         (pl.col("amount").abs() % 1 == 0).cast(pl.Int8).alias("round_amt"),
     )
     snd = side_feats(df.select("txn_id", "account", "ts", "amount"), "account", "s")
-    rcv = side_feats(df.select("txn_id", "counterparty", "ts", "amount"), "counterparty", "r")
+    rcv = receiver_feats(df) if rcv is None else rcv
     # first time this sender pays this receiver
     pair = df.sort("account", "counterparty", "ts", "txn_id").select(
         "txn_id", (pl.int_range(pl.len()).over("account", "counterparty") == 0).cast(pl.Int8).alias("new_pair"))
@@ -91,10 +104,7 @@ def build(name):
         raw = raw.select(pl.col("txn_id").cast(pl.Int64), *[pl.col(c).cast(pl.Float64).alias(f"x_{c}") for c in num],
                          *[pl.col(c).cast(pl.Categorical).alias(f"x_{c}") for c in cat])
         out = out.join(raw, on="txn_id")
-    FEAT.mkdir(parents=True, exist_ok=True)
-    out = out.drop("ts").sort("txn_id")
-    out.write_parquet(FEAT / f"{name}.parquet", compression="zstd")
-    print(f"[feat] {name}: {out.shape} in {time.time()-t0:.0f}s", flush=True)
+    return out
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Export LedgerFM encoder (v0.1) and Sparkov scorer to ONNX, then int8-quantise. Single-sequence inputs:
+"""Export LedgerFM encoder (v0.2) and Sparkov scorer to ONNX, then int8-quantise. Single-sequence inputs:
 ints [1, L, 14] int64, floats [1, L, 12] float32 (one account window, no padding)."""
 import json, sys, pathlib, numpy as np, torch, torch.nn as nn
 from safetensors.torch import load_file
@@ -23,7 +23,7 @@ class Wrap(nn.Module):
 def build():
     cfg = json.load(open("D:/workspace/projects/models/LedgerFM-release/weights/config.json"))["cfg"]
     enc = LedgerFM(Config(**cfg)); enc.load_state_dict(load_file("D:/workspace/projects/models/LedgerFM-release/weights/model.safetensors"))
-    sd = load_file(HERE / "scorer/model.safetensors")
+    sd = load_file(pathlib.Path("D:/workspace/projects/models/LedgerFM-space/scorer/model.safetensors"))  # Sparkov fine-tune of the v0.2 weights
     sfm = LedgerFM(Config(**cfg)); sfm.load_state_dict({k[3:]: v for k, v in sd.items() if k.startswith("fm.")})
     head = nn.Sequential(nn.Linear(256, 256), nn.GELU(), nn.Dropout(0.1), nn.Linear(256, 1))
     head.load_state_dict({k[5:]: v for k, v in sd.items() if k.startswith("head.")})
@@ -39,5 +39,5 @@ if __name__ == "__main__":
         torch.onnx.export(m, ex, f, input_names=["ints", "floats"], output_names=[outn],
                           dynamic_shapes={"ints": {1: L}, "floats": {1: L}}, dynamo=True, external_data=False)
         quantize_dynamic(str(f), str(OUT / f"{name}.onnx"), weight_type=QuantType.QInt8,
-                         op_types_to_quantize=["MatMul", "Gather"])
+                         op_types_to_quantize=["MatMul", "Gather"], per_channel=(name == "scorer"))
         print(name, f.stat().st_size // 2**20, "MB ->", (OUT / f"{name}.onnx").stat().st_size // 2**20, "MB")
